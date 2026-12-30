@@ -122,6 +122,7 @@
     <string name="hud_interval_millis">%1$d ms</string>
     <string name="hud_interval_seconds">%1$d s</string>
     <string name="hud_units">Temperatura</string>
+    <string name="hud_hotkey">%1$s liga ou desliga o painel.</string>
     <string name="hud_preview">Prévia</string>
     <string name="hud_reset">Restaurar todas as configurações</string>
     <string name="hud_label_fps">FPS</string>

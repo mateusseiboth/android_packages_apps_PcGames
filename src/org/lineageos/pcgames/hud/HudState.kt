@@ -50,7 +50,7 @@ object HudState {
 
     fun isEnabled(context: Context) = prefs(context).getBoolean(KEY_ENABLED, false)
 
-    /** Whether the overlay is on, for the hub's chip and page; the notification's button turns it off too. */
+    /** Whether the overlay is on, for the hub's chip and page; the notification's button and the hotkey change it too. */
     fun enabled(context: Context): StateFlow<Boolean?> {
         if (enabledState.value == null) enabledState.value = isEnabled(context)
         return enabledState
@@ -66,6 +66,9 @@ object HudState {
         enabledState.value = isEnabled
         send(context, if (isEnabled) HudService.ACTION_START else HudService.ACTION_STOP)
     }
+
+    /** The hotkey (HudCommandReceiver): on when off, off when on. */
+    fun toggle(context: Context) = setEnabled(context, !isEnabled(context))
 
     fun setPosition(context: Context, position: HudPosition) = save(context) { putString(KEY_POSITION, position.name) }
 

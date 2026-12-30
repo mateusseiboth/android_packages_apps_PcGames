@@ -122,6 +122,7 @@
     <string name="hud_interval_millis">%1$d 毫秒</string>
     <string name="hud_interval_seconds">%1$d 秒</string>
     <string name="hud_units">温度</string>
+    <string name="hud_hotkey">按 %1$s 开启或关闭浮层。</string>
     <string name="hud_preview">预览</string>
     <string name="hud_reset">重置所有设置</string>
     <string name="hud_label_fps">FPS</string>

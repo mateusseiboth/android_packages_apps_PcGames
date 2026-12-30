@@ -68,6 +68,7 @@ import org.lineageos.pcgames.core.HudScope
 import org.lineageos.pcgames.core.HudSettings
 import org.lineageos.pcgames.core.HudSize
 import org.lineageos.pcgames.core.HudUnits
+import org.lineageos.pcgames.hud.HudHotkey
 import org.lineageos.pcgames.hud.HudReadings
 import org.lineageos.pcgames.hud.HudState
 import org.lineageos.pcgames.hud.HudView
@@ -352,7 +353,7 @@ private fun LookSection(settings: HudSettings) {
     }
 }
 
-/** Over which apps, which graphics card (the cards this PC has), how often and which temperature unit. */
+/** Over which apps, which graphics card (the cards this PC has), how often, which temperature unit, and the shortcut. */
 @Composable
 private fun BehaviorSection(settings: HudSettings, cards: List<Pair<String, String>>) {
     val context = LocalContext.current
@@ -378,6 +379,7 @@ private fun BehaviorSection(settings: HudSettings, cards: List<Pair<String, Stri
     ChipRow {
         HudUnits.entries.forEach { units -> Chip(units.symbol, settings.units == units, { HudState.setUnits(context, units) }) }
     }
+    if (HudHotkey.isAvailable) Note(R.string.hud_hotkey, text = stringResource(R.string.hud_hotkey, HudHotkey.KEYS))
 }
 
 @Composable

@@ -122,6 +122,7 @@
     <string name="hud_interval_millis">%1$d мс</string>
     <string name="hud_interval_seconds">%1$d с</string>
     <string name="hud_units">Температура</string>
+    <string name="hud_hotkey">%1$s включает или выключает оверлей.</string>
     <string name="hud_preview">Предпросмотр</string>
     <string name="hud_reset">Сбросить все настройки</string>
     <string name="hud_label_fps">FPS</string>
