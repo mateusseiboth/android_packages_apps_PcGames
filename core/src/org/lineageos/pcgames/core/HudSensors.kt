@@ -129,7 +129,8 @@ class HudSampler(private val source: ProcSource) {
         val cpuNow = source.read(PROC_STAT)?.let(CpuTimes::parse)
         val cpuPercent = cpuBefore?.let { old -> cpuNow?.let { CpuUsage.between(old, it).totalPercent } }
         cpuBefore = cpuNow
-        val card = gpu.read(nowMillis)
+        // Task Manager's reader lists every card (#722); the first one with a load, as before.
+        val card = gpu.read(nowMillis).let { cards -> cards.firstOrNull { it.busyPercent != null } ?: cards.firstOrNull() }
         return HudReading(
             cpuPercent = cpuPercent,
             cpuCelsius = cpuTemperature.read(),
