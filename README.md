@@ -103,58 +103,131 @@ Saving: from the replay page, from the notification, and from the system's short
 
 ## The performance overlay
 
-Off by default; the person turns it on in the hub's overlay page (the "Overlay" chip at the top right). It then runs
-as `HudService`, a foreground service (type `specialUse`) with a quiet notification that has a button to turn it off,
-and starts again after a restart (`HudBootReceiver`, on `USER_UNLOCKED`) while it stays on. The hub had no
-performance numbers before: this is new.
+Off by default; the person turns it on in the hub's overlay page (the "Overlay" chip at the top right), or with the
+system's shortcut (see "The shortcut" below). It then runs as `HudService`, a foreground service (type `specialUse`)
+with a quiet notification that has a button to turn it off, and starts again after a restart (`HudBootReceiver`, on
+`USER_UNLOCKED`) while it stays on.
 
-What it shows, once a second, in a small dark box (`hud/HudOverlay.kt`, text from `core/HudPlan.kt`):
+### Formats
 
-- FPS: the frame rate SurfaceFlinger counts for the game's task, from WindowManager's task FPS callback
-  (`registerTaskFpsCallback`, permission `ACCESS_FPS_COUNTER`). It covers the game's whole window tree, SurfaceView
-  included, so it is the rate the game really presents, not the hub's or the overlay's. The system reports it only
-  while frames come; after 2 seconds without a report (a paused game, a loading screen) the overlay shows 0.
-- CPU: the load of the whole machine from `/proc/stat` (Task Manager's `CpuTimes`/`CpuUsage`) and the package
-  temperature: the CPU's hwmon driver by name, from a table of real drivers with the label of their package sensor
-  (`coretemp` "Package id 0", `k10temp` and `zenpower` "Tdie" or "Tctl"), else the `x86_pkg_temp` thermal zone
-  (`CpuTemperatureReader`).
-- GPU: load and temperature from Task Manager's `GpuReader` (amdgpu `gpu_busy_percent`, i915 and xe from their idle
-  counters, the card's hwmon `temp1_input`). nouveau has no load counter: only its temperature shows.
-- Power: the battery's draw while on battery (current times voltage from the health service, `BatteryManager`), and
-  the graphics card's power from its hwmon folder (`power1_average` or `power1_input` on amdgpu and nouveau, the
-  `energy1_input` counter on discrete Intel cards) (`GpuPowerReader`). On an AMD APU the amdgpu number is the whole
-  chip's. A desktop with an integrated Intel GPU has neither, and the line is left out. The processor's own power
-  (RAPL) is not shown: its files are root only since the PLATYPUS side channel.
-- RAM: used and total memory (`ActivityManager.MemoryInfo`).
+Four formats (`HudFormat` in `core/HudPlan.kt`), each with its own look (`HudPresets`), drawn by `hud/HudView.kt`:
 
-A measure the PC does not give is left out rather than shown as 0. The core readers keep their earlier reading, so the
-first second after the overlay appears has no loads yet.
+- FPS only: the frame rate in large type with its label; the frame time and the 1% low next to it when turned on.
+- Compact: one horizontal line, a group per measure (label, then values) split by thin lines, and a small frame time
+  graph at the end. By default GPU use and temperature, CPU use and temperature, video memory, memory, FPS and frame
+  time.
+- Full (the default): a block with a column of labels and four columns of values, right aligned. GPU use, clock,
+  temperature and power with a load graph; CPU use, clock and temperature with a load graph; one bar per processor
+  core; video memory and memory, used of total; the fastest fan; FPS, frame time and 1% low; and the frame time graph
+  with its min, avg and max.
+- Classic: the block of the tuning tools: no box, outlined text, a color per measure, small units, use and
+  temperature before the clock, and the frame time graph in a dark strip of its own with "Frametime" and the max.
 
-Settings (`HudState`, kept for the next start; a change applies at once while it runs):
+A format sets the measures, their order, their values, the graph, the colors and the background. The person can change
+any of them; the page then says the look is custom, and choosing the format again brings its own look back.
 
+### Settings (`HudState`, kept for the next start; a change applies at once while it runs)
+
+- Format, as above.
+- Measures: each one on or off, moved up or down, and its values (FPS: rate, frame time, 1% low; GPU and CPU: use,
+  clock speed, temperature, GPU power; video memory: total, shared memory (GTT); memory: total; battery: draw,
+  charge; network: download, upload). Processor cores, fan and clock have no values to choose. The per core bars need
+  the block (Full, Classic).
+- Frame time graph: line, histogram (one bar per frame, red over 33.3 ms) or none; load graphs next to CPU and GPU
+  (block only). The graph's scale is 0 to 40 ms with dotted guides at 16.7 ms (60 FPS) and 33.3 ms (30 FPS).
+- Position: the four corners or the top center of the game's own window: a windowed game on the desktop has it in its
+  window, a full-screen game on the screen (`HudPlacement`). It follows a window that moves at the next reading.
+- Size: 75%, 100% or 150%. The earlier small, medium and large text map to these.
+- Background: none (the text gets a shadow, or an outline in Classic), 35%, 60%, 70%, 85% or 100%.
+- Colors: Tide, Ember, Classic (a color per measure) or Mono; and the frame rate in green (60 and over), yellow (30
+  and over) or red.
 - Show over: Games (the default: the Android games the hub lists, by category or key mapper profile) or Every app.
   Windows of Linux games belong to the compositor's app and cannot be told apart from other Linux windows yet, so
   Linux games need Every app. It never shows over the home screen, recents, the hub or the lock screen.
-- Corner: top left (the default), top right, bottom left or bottom right, in the game's own window: a windowed game
-  on the desktop has it in its window's corner, a full-screen game in the screen's (`HudPlacement`). It follows a
-  window that moves within a second.
-- Text size: small, medium (the default) or large.
-- What it shows: the frame rate only, one row with the frame rate, CPU and GPU, or everything one line each (the
-  default).
+- Graphics card: the one that runs the game (the default), all of them (GPU1, GPU2... one row each), or one card by
+  name and DRM folder (`HudGpuPicker`, #722). "The one that runs the game" is the card of the render node
+  `pc-gpu-power.sh` publishes in `vendor.pc.gpu.render_node` (the GPU minigbm allocates every app's buffers on), found
+  by comparing the sysfs devices of `/sys/class/drm/renderD*` and `cardN`; without that property, NVIDIA, else the card
+  with the most video memory (a Radeon over the Ryzen's own), else the last card.
+- Update every 250 ms, 500 ms (the default), 1 s or 2 s.
+- Temperature in °C or °F.
+- Reset all settings (the overlay stays on or off).
+
+The page shows a live preview over a stand-in scene, with this PC's numbers; the hub's own frames stand in for the
+game's frame rate and frame times.
+
+### Where the numbers come from
+
+- FPS: the frame rate SurfaceFlinger counts for the game's task, from WindowManager's task FPS callback
+  (`registerTaskFpsCallback`, permission `ACCESS_FPS_COUNTER`). It covers the game's whole window tree, SurfaceView
+  included. After 2 seconds without a report (a paused game, a loading screen) the overlay shows 0.
+- Frame time, 1% low, min/avg/max and the graph (`hud/FrameTimeSource.kt`, `core/HudFrameTimes.kt`):
+  SurfaceFlinger's frame statistics of the game's layer, the same as `dumpsys SurfaceFlinger --latency <layer>`,
+  through SurfaceFlinger's binder dump (permission `DUMP`). The layer comes from `--list`: the app's SurfaceView
+  buffers (`SurfaceView[<package>/<activity>](BLAST)#n`, where GameActivity, Unity and Unreal draw) first, then its
+  windows' buffers (`<package>/<activity>#n`, NativeActivity), the one that presented the most frames; it is looked
+  for again when it stops presenting. The statistics cover the last 64 display frames, so they are read four times a
+  second, and only while a frame time or the graph is shown: each reading is a little work on SurfaceFlinger's main
+  thread. The frame time is the average of the last 120 frames; the 1% low is the frame rate of the slowest 1% of the
+  last 1000 frames (about ten seconds). Limits: the times are when frames reached the screen, so a frame the
+  compositor dropped counts as a longer one; a Linux game counts as the compositor's busiest window; `FrameMetrics`
+  only gives an app's own frames and `gfxinfo` only HWUI, so neither can be used. Without the permission the frame
+  time falls back to the frame rate's period and the 1% low and graph are left out.
+- CPU: the load of the whole machine from `/proc/stat` (Task Manager's `CpuTimes`/`CpuUsage`) and of each processor
+  from its `cpuN` line (`CoreLoads`); the clock of the fastest processor from cpufreq's `scaling_cur_freq`, else the
+  "cpu MHz" lines of `/proc/cpuinfo` (Task Manager's `CpuSpeeds`) (`CpuClockReader`); the package temperature from the
+  CPU's hwmon driver by name (`coretemp` "Package id 0", `k10temp` and `zenpower` "Tdie" or "Tctl"), else the
+  `x86_pkg_temp` thermal zone (`CpuTemperatureReader`). The processor's power (RAPL) is not shown: its files are root
+  only since the PLATYPUS side channel, and the app has no root helper.
+- GPU, per card: use, temperature, video memory (VRAM) and shared memory (GTT) from Task Manager's `GpuReader`
+  (amdgpu `gpu_busy_percent` and `mem_info_*`, i915 and xe from their idle counters, the card's hwmon `temp1_input`);
+  the clock from amdgpu's `pp_dpm_sclk` (the level marked `*`), i915's `gt_act_freq_mhz` or xe's
+  `tile0/gt0/freq0/act_freq` (`GpuClockReader`); the power from the card's hwmon `power1_average` or `power1_input`
+  (amdgpu, nouveau) or the `energy1_input` counter (discrete Intel) (`GpuPowerReader`); the name from amdgpu's
+  `product_name` when the card has one. nouveau has no load and no clock; Intel has no video memory files. On an AMD
+  APU the power is the whole chip's.
+- Memory: used and total (`ActivityManager.MemoryInfo`).
+- Battery: the draw while on battery (current times voltage from the health service, `BatteryManager`) and the charge.
+- Fan: the fastest of every hwmon `fanN_input` (desktop boards, laptop firmware drivers, a graphics card's own),
+  looked for once (`FanReader`); many laptops have none.
+- Network: download and upload over the interfaces Task Manager counts (`NetDev`, `/proc/net/dev`).
+- Clock: the time, in the system's 12 or 24 hour format.
+
+A measure the PC does not give is left out rather than shown as 0. The loads need two readings, so the first one after
+the overlay appears has none.
 
 How it is drawn: a `TYPE_SECURE_SYSTEM_OVERLAY` window (`INTERNAL_SYSTEM_WINDOW`, granted by the platform signature)
 marked as a trusted overlay, not focusable and not touchable, on the display of the focused task
-(`createWindowContext`). Being trusted, touches go through it to the game without the untrusted overlay block, and
-games that hide other apps' overlays (`HIDE_NON_SYSTEM_OVERLAY_WINDOWS`) do not hide it. The focused task comes from
-`ActivityTaskManager.getFocusedRootTaskInfo` and a `TaskStackListener` (`MANAGE_ACTIVITY_TASKS`); the lock screen
-from `KeyguardManager.addKeyguardLockedStateListener` (`SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE`). It is a system window,
-so the instant replay records it too.
+(`createWindowContext`), wrapping a `HudView` that measures itself for its format. Being trusted, touches go through it
+to the game without the untrusted overlay block, and games that hide other apps' overlays
+(`HIDE_NON_SYSTEM_OVERLAY_WINDOWS`) do not hide it. The focused task comes from
+`ActivityTaskManager.getFocusedRootTaskInfo` and a `TaskStackListener` (`MANAGE_ACTIVITY_TASKS`); the lock screen from
+`KeyguardManager.addKeyguardLockedStateListener` (`SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE`). It is a system window, so the
+instant replay records it too.
+
+### The shortcut
+
+Shift+F12 turns the overlay on and off, once frameworks/base has its key gesture. The app's side is
+`HudCommandReceiver`: the broadcast `org.lineageos.pcgames.action.TOGGLE_HUD`, explicit to
+`org.lineageos.pcgames/.hud.HudCommandReceiver`, behind the signature permission
+`org.lineageos.pcgames.permission.CONTROL_HUD`, which this app also holds (the system sends it as the receiver's
+required permission). The page shows the shortcut only when `KeyGestureEvent` has
+`KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY`. What frameworks/base adds, as for `OPEN_HUB` and `SAVE_REPLAY`:
+
+- `KeyGestureEvent`: `KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY = 1009`, in the `KeyGestureType` IntDef and in
+  `keyGestureTypeToString`.
+- `InputGestureManager`: a system shortcut `createKeyGesture(KeyEvent.KEYCODE_F12, KeyEvent.META_SHIFT_ON,
+  KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY, /* allowCaptureByFocusedWindow = */ false)`.
+- `KeyGestureController`: the type in `initKeyGestures`' list, and on `ACTION_GESTURE_COMPLETE`:
+  `sendBroadcastAsUser(new Intent("org.lineageos.pcgames.action.TOGGLE_HUD").setComponent(new
+  ComponentName("org.lineageos.pcgames", "org.lineageos.pcgames.hud.HudCommandReceiver"))
+  .addFlags(Intent.FLAG_RECEIVER_FOREGROUND), UserHandle.CURRENT, "org.lineageos.pcgames.permission.CONTROL_HUD")`.
 
 ## Permissions
 
 Privileged (`etc/privapp-permissions-pcgames.xml`): `CAPTURE_VIDEO_OUTPUT`, `CAPTURE_AUDIO_OUTPUT`,
 `MODIFY_AUDIO_ROUTING` and `START_FOREGROUND_SERVICES_FROM_BACKGROUND` (the start after a restart), and for the
-performance overlay `ACCESS_FPS_COUNTER` and `SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE`. Signed with the platform key, so
+performance overlay `ACCESS_FPS_COUNTER`, `SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE` and `DUMP` (the frame times). Signed with the platform key, so
 `ACCESS_SHORTCUTS`, the key mapper's `READ_PROFILES`, `INTERNAL_SYSTEM_WINDOW` and `MANAGE_ACTIVITY_TASKS` are
 granted. `POST_NOTIFICATIONS` is
 granted up front (`etc/pc-games-default-permissions.xml`) and can be revoked.
@@ -163,12 +236,14 @@ granted up front (`etc/pc-games-default-permissions.xml`) and can be revoked.
 
 ```
 core/src/.../core/   Game (sources, shelves, search), CoverColors, ReplayBuffer, ReplayPlan (resolutions,
-                     encoders, lengths, typed lengths, bitrate, memory), ReplayNames, HudPlan (overlay settings,
-                     text, placement, battery power), HudSensors (CPU temperature, GPU power, the sampler)
+                     encoders, lengths, typed lengths, bitrate, memory), ReplayNames, HudPlan (overlay formats,
+                     looks and settings, placement, battery power), HudFrame (readings to rows), HudFrameTimes
+                     (frame times, SurfaceFlinger's latency and layer lists), HudSensors (the readers, the card
+                     choice, the sampler)
 src/.../             HubActivity, HubViewModel, GameSources, GameActions
 src/.../ui/          Theme, GamesPage, GameCard, Overlays (search, options, chips), ReplayPage, HudPage
 src/.../replay/      ReplayService, ScreenEncoder, SystemAudioEncoder, ReplaySaver, ReplayState, ReplayReceivers
-src/.../hud/         HudService, HudOverlay, HudState, HudBootReceiver
+src/.../hud/         HudService, HudOverlay, HudView, HudReadings, FrameTimeSource, HudState, HudReceivers
 etc/                 privileged and default permissions
 tools/typecheck.sh   compiles core and src on the host, no Android build
 ```
@@ -189,9 +264,11 @@ prebuilt androidx jars and the framework, coroutines and MediaProvider jars of a
   Linux ones).
 - Key mapper profiles edited from the hub.
 - Performance overlay: Linux games under "Games" (PcWayland's window activity would need to carry the app's
-  shortcut id), the processor's power, and SELinux rules for enforcing mode: the device is permissive, and
-  `platform_app` needs read access to `/proc/stat`, `/sys/class/hwmon`, `/sys/class/thermal` and the DRM card folders,
-  which carry the generic `sysfs` label (the same gap Task Manager has).
+  shortcut id), the processor's power (RAPL needs a root helper), the Shift+F12 gesture in frameworks/base (see "The
+  shortcut"), changing that key from the page, and SELinux rules for enforcing mode: the device is permissive, and
+  `platform_app` needs read access to `/proc/stat`, `/proc/net/dev`, `/sys/class/hwmon`, `/sys/class/thermal`,
+  cpufreq and the DRM card folders, which carry the generic `sysfs` label (the same gap Task Manager has), to
+  `vendor.pc.gpu.render_node` (`vendor_pc_gpu_prop`), and SurfaceFlinger needs to write the dump into the app's pipe.
 - Each game of the Steam library on its own (a `steam_library` request to pc-containerd) and Flatpak games.
 
 ## License
@@ -206,5 +283,7 @@ Apache License 2.0 (`LICENSE`).
   taken.
 - [NVIDIA ShadowPlay](https://www.nvidia.com/en-us/geforce/geforce-experience/shadowplay/) and AMD ReLive: the
   idea of a replay that is always recording; no code or design was taken.
-- [MangoHud](https://github.com/flightlessmango/MangoHud): the idea of a performance overlay in a corner of the game;
-  no code or design was taken.
+- [MangoHud](https://github.com/flightlessmango/MangoHud): the idea of a performance overlay in a corner of the game,
+  of the frame time graph and of the 1% low; no code or design was taken.
+- RivaTuner Statistics Server: the idea of the classic format (outlined text, a color per measure); no code or design
+  was taken.
