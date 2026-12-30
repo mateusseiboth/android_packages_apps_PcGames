@@ -33,6 +33,8 @@
     <!-- Performance overlay: hidden while the screen is locked (signature or privileged). -->
     <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Performance overlay: the frame times of the game's layer from SurfaceFlinger's dump (privileged). -->
+    <uses-permission android:name="android.permission.DUMP" />
 
     <!-- Saving the replay from the system's shortcuts (ReplayCommandReceiver). Signature only: no other app may
          make the PC save what is on the screen. -->
