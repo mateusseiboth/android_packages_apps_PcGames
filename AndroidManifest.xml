@@ -33,12 +33,23 @@
     <!-- Performance overlay: hidden while the screen is locked (signature or privileged). -->
     <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Performance overlay: the frame times of the game's layer from SurfaceFlinger's dump (privileged). -->
+    <uses-permission android:name="android.permission.DUMP" />
 
     <!-- Saving the replay from the system's shortcuts (ReplayCommandReceiver). Signature only: no other app may
          make the PC save what is on the screen. -->
     <permission
         android:name="org.lineageos.pcgames.permission.CONTROL_REPLAY"
         android:protectionLevel="signature" />
+    <!-- KeyGestureController sends the shortcut's broadcast with this permission as the receiver's required
+         permission: without holding it, the receiver never gets it. -->
+    <uses-permission android:name="org.lineageos.pcgames.permission.CONTROL_REPLAY" />
+    <!-- Turning the performance overlay on and off from the system's shortcut (HudCommandReceiver). Signature
+         only: no other app may show or hide it. -->
+    <permission
+        android:name="org.lineageos.pcgames.permission.CONTROL_HUD"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="org.lineageos.pcgames.permission.CONTROL_HUD" />
 
     <queries>
         <intent>
@@ -97,6 +108,15 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.USER_UNLOCKED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".hud.HudCommandReceiver"
+            android:exported="true"
+            android:permission="org.lineageos.pcgames.permission.CONTROL_HUD">
+            <intent-filter>
+                <action android:name="org.lineageos.pcgames.action.TOGGLE_HUD" />
             </intent-filter>
         </receiver>
 
