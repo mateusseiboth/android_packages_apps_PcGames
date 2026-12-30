@@ -39,6 +39,9 @@
     <permission
         android:name="org.lineageos.pcgames.permission.CONTROL_REPLAY"
         android:protectionLevel="signature" />
+    <!-- KeyGestureController sends the shortcut's broadcast with this permission as the receiver's required
+         permission: without holding it, the receiver never gets it. -->
+    <uses-permission android:name="org.lineageos.pcgames.permission.CONTROL_REPLAY" />
 
     <queries>
         <intent>
